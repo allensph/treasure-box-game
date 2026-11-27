@@ -144,3 +144,6 @@ build/
 
 # Local SQLite database
 data/
+
+# Local Claude Code command
+.claude/commands/deploy_vercel.md
