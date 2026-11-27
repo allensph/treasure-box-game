@@ -4,6 +4,7 @@ import { Button } from './components/ui/button';
 import closedChest from './assets/treasure_closed.png';
 import treasureChest from './assets/treasure_opened.png';
 import skeletonChest from './assets/treasure_opened_skeleton.png';
+import keyCursor from './assets/key.png';
 import chestOpenSound from './audios/chest_open.mp3';
 import evilLaughSound from './audios/chest_open_with_evil_laugh.mp3';
 
@@ -39,7 +40,12 @@ export default function App() {
 
   const openBox = (boxId: number) => {
     if (gameEnded) return;
-    
+
+    const targetBox = boxes.find(box => box.id === boxId && !box.isOpen);
+    if (targetBox) {
+      new Audio(targetBox.hasTreasure ? chestOpenSound : evilLaughSound).play();
+    }
+
     setBoxes(prevBoxes => {
       const updatedBoxes = prevBoxes.map(box => {
         if (box.id === boxId && !box.isOpen) {
@@ -83,6 +89,17 @@ export default function App() {
           <span className={`${score >= 0 ? 'text-green-600' : 'text-red-600'}`}>
             ${score}
           </span>
+          {gameEnded && (
+            <div className="mt-2">
+              <span className="text-amber-900">Game Result: </span>
+              <span
+                className={score > 0 ? 'text-green-600' : score < 0 ? 'text-red-600' : 'text-amber-600'}
+                style={{ fontWeight: 700 }}
+              >
+                {score > 0 ? 'WIN' : score < 0 ? 'LOSE' : 'TIE'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -91,6 +108,7 @@ export default function App() {
               <motion.div
                 key={box.id}
                 className="flex flex-col items-center cursor-pointer"
+                style={box.isOpen || gameEnded ? undefined : { cursor: `url("${keyCursor}") 38 6, pointer` }}
                 whileHover={{ scale: box.isOpen ? 1 : 1.05 }}
                 whileTap={{ scale: box.isOpen ? 1 : 0.95 }}
                 onClick={() => openBox(box.id)}
