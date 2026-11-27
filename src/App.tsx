@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Button } from './components/ui/button';
+import { AuthScreen } from './components/AuthScreen';
+import { PlayerBar } from './components/PlayerBar';
+import * as api from './api';
 import closedChest from './assets/treasure_closed.png';
 import treasureChest from './assets/treasure_opened.png';
 import skeletonChest from './assets/treasure_opened_skeleton.png';
@@ -18,6 +21,13 @@ export default function App() {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [score, setScore] = useState(0);
   const [gameEnded, setGameEnded] = useState(false);
+  // undefined: still deciding (loading or auth screen); null: guest.
+  const [player, setPlayer] = useState<api.User | null | undefined>(undefined);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [summary, setSummary] = useState<api.ScoreSummary | null>(null);
+  const [accountError, setAccountError] = useState('');
+  // Bumped on every player change so late responses for the previous player are ignored.
+  const playerVersion = useRef(0);
 
   const initializeGame = () => {
     // Randomly assign treasure to one box
@@ -33,9 +43,51 @@ export default function App() {
     setGameEnded(false);
   };
 
-  // Initialize game automatically when component mounts
+  // Applies a score request's result, unless the player changed while it was in flight.
+  const showScores = async (scoresRequest: Promise<api.ScoreSummary>, failureMessage: string) => {
+    const version = playerVersion.current;
+    try {
+      const result = await scoresRequest;
+      if (version !== playerVersion.current) return;
+      setSummary(result);
+      setAccountError('');
+    } catch (err) {
+      if (version !== playerVersion.current) return;
+      setAccountError(`${failureMessage} ${(err as Error).message}`);
+    }
+  };
+
+  // Every player change starts a fresh game, so one player's game is never saved for another.
+  const changePlayer = (nextPlayer: api.User | null | undefined) => {
+    playerVersion.current += 1;
+    setPlayer(nextPlayer);
+    setSummary(null);
+    setAccountError('');
+    initializeGame();
+    if (nextPlayer) {
+      showScores(api.getScores(), 'Could not load your scores.');
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await api.signOut();
+      changePlayer(undefined);
+    } catch (err) {
+      setAccountError(`Could not sign out. ${(err as Error).message}`);
+    }
+  };
+
+  // Initialize game automatically when component mounts, and restore any session
   useEffect(() => {
     initializeGame();
+    api.getCurrentUser()
+      .then(({ user }) => {
+        if (user) changePlayer(user);
+      })
+      // Without a server the auth screen still offers guest mode.
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
   }, []);
 
   const openBox = (boxId: number) => {
@@ -44,6 +96,12 @@ export default function App() {
     const targetBox = boxes.find(box => box.id === boxId && !box.isOpen);
     if (targetBox) {
       new Audio(targetBox.hasTreasure ? chestOpenSound : evilLaughSound).play();
+
+      const endsGame = targetBox.hasTreasure || boxes.every(box => box.isOpen || box.id === boxId);
+      if (endsGame && player) {
+        const finalScore = score + (targetBox.hasTreasure ? 100 : -50);
+        showScores(api.saveScore(player.username, finalScore), 'Your score was not saved.');
+      }
     }
 
     setBoxes(prevBoxes => {
@@ -82,6 +140,20 @@ export default function App() {
           💰 Treasure: +$100 | 💀 Skeleton: -$50
         </p>
       </div>
+
+      {player === undefined ? (
+        !checkingSession && (
+          <AuthScreen onSignedIn={changePlayer} onPlayAsGuest={() => changePlayer(null)} />
+        )
+      ) : (
+        <>
+      <PlayerBar
+        user={player}
+        summary={summary}
+        error={accountError}
+        onSignOut={handleSignOut}
+        onSignIn={() => changePlayer(undefined)}
+      />
 
       <div className="mb-8">
         <div className="text-2xl text-center p-4 bg-amber-200/80 backdrop-blur-sm rounded-lg shadow-lg border-2 border-amber-400">
@@ -206,6 +278,8 @@ export default function App() {
               </Button>
             </motion.div>
           )}
+        </>
+      )}
     </div>
   );
 }

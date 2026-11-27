@@ -1,10 +1,28 @@
 
-  import { defineConfig } from 'vite';
+  import { defineConfig, type Connect, type Plugin } from 'vite';
   import react from '@vitejs/plugin-react-swc';
   import path from 'path';
+  import { openDatabase } from './server/db.mjs';
+  import { createApi } from './server/api.mjs';
+
+  // Serves /api from the dev and preview servers. The database is only opened
+  // once a server starts, so `vite build` never creates it.
+  function apiPlugin(): Plugin {
+    const mount = (server: { middlewares: Connect.Server; httpServer: { once(event: 'close', listener: () => void): unknown } | null }) => {
+      const db = openDatabase(path.resolve(process.env.DB_PATH || path.join(__dirname, 'data/game.db')));
+      server.httpServer?.once('close', () => db.close());
+      server.middlewares.use(createApi(db));
+    };
+
+    return {
+      name: 'treasure-game-api',
+      configureServer: mount,
+      configurePreviewServer: mount,
+    };
+  }
 
   export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), apiPlugin()],
     resolve: {
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
       alias: {
@@ -56,5 +74,10 @@
     server: {
       port: 3000,
       open: true,
+      fs: {
+        // Vite serves files under the project root, so keep database files private.
+        // The first four entries are Vite's defaults, which this list replaces.
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '*.{db,db-journal,db-wal,db-shm}'],
+      },
     },
   });

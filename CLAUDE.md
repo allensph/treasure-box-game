@@ -10,13 +10,28 @@ npm run dev     # 在 port 3000 啟動 Vite 開發伺服器，並開啟瀏覽器
 npm run build   # 輸出到 build/（不是 Vite 預設的 dist/）
 ```
 
+需要 Node 22.13 以上（後端使用內建的 `node:sqlite`）。
+
 專案沒有測試框架與 linter，也沒有 `tsconfig.json` 或 `typescript` 相依套件。Vite 使用 SWC 轉譯，不做型別檢查，所以建置成功不代表型別正確。
 
 ## 架構
 
-這是一個純前端的 React 18 + Vite + TypeScript 遊戲，由 Figma Make 匯出：玩家開啟三個寶箱，其中一個是寶藏（+$100），另外兩個是骷髏（-$50）。找到寶藏或所有寶箱都打開時，遊戲結束。
+這是 React 18 + Vite + TypeScript 遊戲，前端由 Figma Make 匯出，另外加上以 SQLite 儲存帳號與分數的小型後端：玩家開啟三個寶箱，其中一個是寶藏（+$100），另外兩個是骷髏（-$50）。找到寶藏或所有寶箱都打開時，遊戲結束。
 
-所有遊戲邏輯、狀態與 UI 都在 `src/App.tsx`（`main.tsx` 只負責掛載）。動畫使用 `motion/react`。圖片與音效從 `src/assets/` 和 `src/audios/` 以 ES module 方式匯入。注意：`openBox` 在 `setBoxes` 的 updater 函式內呼叫 `setScore` 和 `setGameEnded`，因此若在這裡加入副作用（例如播放音效），等於放進 React 預期為純函式的地方。
+遊戲邏輯與狀態都在 `src/App.tsx`（`main.tsx` 只負責掛載）；登入畫面與玩家列在 `src/components/AuthScreen.tsx` 和 `PlayerBar.tsx`，API 呼叫集中在 `src/api.ts`。動畫使用 `motion/react`。圖片與音效從 `src/assets/` 和 `src/audios/` 以 ES module 方式匯入。注意：`openBox` 在 `setBoxes` 的 updater 函式內呼叫 `setScore` 和 `setGameEnded`，因此若在這裡加入副作用（例如播放音效），等於放進 React 預期為純函式的地方。
+
+### 後端與資料庫
+
+`server/api.mjs`（路由、密碼雜湊、session）和 `server/db.mjs`（資料表）是純 JavaScript。`vite.config.ts` 中的 plugin 把 `/api` 掛到 `vite` 開發伺服器和 `vite preview` 上，沒有獨立的伺服器程序；單獨部署 `build/` 時沒有 API，只能用訪客模式。
+
+資料庫預設在 `data/game.db`（已列入 `.gitignore`），可用環境變數 `DB_PATH` 覆寫，測試時用它避免寫入正式資料。`CREATE TABLE IF NOT EXISTS` 不會修改既有資料表，改 schema 時要另外處理舊的資料庫檔案。
+
+需要維持的規則：
+
+- 訪客模式不寫入任何資料（資料庫、cookie、web storage 都不寫）。
+- 切換玩家一律透過 `changePlayer`，它會開新局，避免某位玩家的一局被記到另一位身上。
+- 分數在 `openBox` 中、updater 之外儲存。`api.mjs` 的 `VALID_SCORES` 依目前遊戲規則列出可能的結束分數，改規則時要一起改。分數由前端計算，可以偽造。
+- `vite.config.ts` 的 `server.fs.deny` 阻止開發伺服器提供資料庫檔案。它會取代 Vite 的預設清單，修改時要保留原有的預設項目。
 
 ### 樣式：Tailwind 是預先編譯好的
 
