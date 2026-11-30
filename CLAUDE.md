@@ -16,7 +16,7 @@ npm run build   # 輸出到 build/（不是 Vite 預設的 dist/）
 
 ## 架構
 
-這是 React 18 + Vite + TypeScript 遊戲，前端由 Figma Make 匯出，另外加上以 SQLite 儲存帳號與分數的小型後端：玩家開啟三個寶箱，其中一個是寶藏（+$100），另外兩個是骷髏（-$50）。找到寶藏或所有寶箱都打開時，遊戲結束。
+這是 React 18 + Vite + TypeScript 遊戲，前端由 Figma Make 匯出，另外加上以 SQLite 儲存帳號與分數的小型後端：玩家開啟三個寶箱，其中一個是寶藏（+$200），另外兩個是骷髏（-$50）。找到寶藏或所有寶箱都打開時，遊戲結束。
 
 遊戲邏輯與狀態都在 `src/App.tsx`（`main.tsx` 只負責掛載）；登入畫面與玩家列在 `src/components/AuthScreen.tsx` 和 `PlayerBar.tsx`，API 呼叫集中在 `src/api.ts`。動畫使用 `motion/react`。圖片與音效從 `src/assets/` 和 `src/audios/` 以 ES module 方式匯入。注意：`openBox` 在 `setBoxes` 的 updater 函式內呼叫 `setScore` 和 `setGameEnded`，因此若在這裡加入副作用（例如播放音效），等於放進 React 預期為純函式的地方。
 

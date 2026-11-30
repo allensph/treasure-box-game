@@ -9,7 +9,7 @@ const MAX_BODY_BYTES = 10 * 1024;
 const KEY_LENGTH = 64;
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 // The only totals a finished game can end with under the current rules.
-const VALID_SCORES = [100, 50, 0];
+const VALID_SCORES = [200, 150, 100];
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 class HttpError extends Error {
