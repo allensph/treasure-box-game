@@ -147,3 +147,4 @@ data/
 
 # Local Claude Code command
 .claude/commands/deploy_vercel.md
+.claude/commands/deploy_github_page.md
